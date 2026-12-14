@@ -15,10 +15,39 @@ export function sqlFile(name: string): string {
 // Rien n'est envoyé nulle part, la production n'est jamais touchée.
 export async function createDb(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pgcrypto } });
-  // Fourni d'office par Supabase, supposé présent par le schéma.
-  await db.exec("create publication supabase_realtime;");
+  await imiterSupabase(db);
   await db.exec(sqlFile("schema.sql"));
   return db;
+}
+
+// Reproduit ce que Supabase fournit d'office et que le schéma suppose présent :
+// la publication temps réel, et les rôles du navigateur (anon, authenticated)
+// avec les droits que Supabase leur accorde PAR DÉFAUT sur toute nouvelle table
+// — lecture et écriture de toutes les colonnes, que seules les policies RLS et
+// les restrictions du schéma viennent limiter. Sans cela, un test de droits
+// passerait même si le schéma n'en restreignait aucun.
+export async function imiterSupabase(db: PGlite): Promise<void> {
+  await db.exec(`
+    create publication supabase_realtime;
+    do $$ begin
+      if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+      if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+    end $$;
+    grant usage on schema public to anon, authenticated;
+    alter default privileges in schema public grant all on tables to anon, authenticated;
+    alter default privileges in schema public grant all on functions to anon, authenticated;
+  `);
+}
+
+// Exécute une requête avec les droits du NAVIGATEUR (rôle anon, celui de la clé
+// publique), puis revient au rôle d'administration.
+export async function commeNavigateur<T>(db: PGlite, sql: string, params: unknown[] = []): Promise<T[]> {
+  await db.exec("set role anon");
+  try {
+    return (await db.query<T>(sql, params)).rows;
+  } finally {
+    await db.exec("reset role");
+  }
 }
 
 export interface Vente {

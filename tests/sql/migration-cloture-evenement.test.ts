@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { execSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { compter, newEvent, reperes, sqlFile, vendre } from "../helpers/db";
+import { compter, imiterSupabase, newEvent, reperes, sqlFile, vendre } from "../helpers/db";
 
 // Ce test rejoue la migration comme Alex l'exécutera : sur la base TELLE QU'ELLE
 // EST EN PRODUCTION (le schema.sql de master), pas sur le schéma déjà corrigé.
@@ -27,7 +27,7 @@ describe.skipIf(schemaProduction === null)("migration_cloture_evenement.sql, app
 
   beforeAll(async () => {
     db = new PGlite({ extensions: { pgcrypto } });
-    await db.exec("create publication supabase_realtime;");
+    await imiterSupabase(db);
     await db.exec(schemaProduction as string);
   });
   afterAll(async () => {

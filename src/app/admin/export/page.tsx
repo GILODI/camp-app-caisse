@@ -13,7 +13,9 @@ export default function ExportPage() {
   useEffect(() => {
     supabaseBrowser
       .from("events")
-      .select("*")
+      // Colonnes nommées : un « select * » échouerait, code_acces n'étant pas
+      // lisible depuis le navigateur.
+      .select("id,nom,is_active,created_at")
       .order("created_at", { ascending: false })
       .then(({ data }) => {
         setEvents(data ?? []);

@@ -935,6 +935,15 @@ alter table public.demandes_facture enable row level security;
 drop policy if exists "lecture publique events" on public.events;
 create policy "lecture publique events" on public.events for select using (true);
 
+-- La policy ci-dessus ouvre les LIGNES ; les COLONNES lisibles sont limitées
+-- ici. code_acces n'est jamais lisible depuis le navigateur : la clé publique
+-- y est envoyée à tout le monde, ce qui permettait de lire le code de
+-- l'événement actif (voir migration_codes_acces_prives.sql). Seul le serveur
+-- (service_role) le lit, pour vérifier un code. Toute lecture navigateur de la
+-- table doit donc nommer ses colonnes : un « select * » échouerait.
+revoke select on public.events from anon, authenticated;
+grant select (id, nom, is_active, is_test, created_at) on public.events to anon, authenticated;
+
 drop policy if exists "lecture publique vendeurs" on public.vendeurs;
 create policy "lecture publique vendeurs" on public.vendeurs for select using (true);
 

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { supabaseBrowser } from "@/lib/supabase/client";
 import { useVendeurs } from "@/lib/hooks";
 import { generateAccessCode } from "@/lib/accessCode";
 import type { EventRow } from "@/lib/types";
@@ -19,10 +18,19 @@ export default function EvenementsPage() {
   const [confirmingResetId, setConfirmingResetId] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
 
+  // Passe par le serveur : les codes d'accès ne sont pas lisibles depuis le
+  // navigateur (voir GET /api/events).
   const load = useCallback(async () => {
-    const { data } = await supabaseBrowser.from("events").select("*").order("created_at", { ascending: false });
-    setEvents(data ?? []);
-    setLoading(false);
+    try {
+      const res = await fetch("/api/events", { cache: "no-store" });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "Impossible de charger les événements");
+      setEvents(body as EventRow[]);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {

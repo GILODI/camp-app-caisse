@@ -222,6 +222,23 @@ doit passer par ce même contrôle — les tables `events`/`tickets` ont une
 lecture publique en RLS (nécessaire au temps réel côté client), donc rien
 d'autre ne protège ces actions.
 
+**Ce contrôle n'a de valeur que si le code d'accès reste secret.** Jusqu'au
+14/12/2026, la lecture publique de `events` portait sur TOUTES les colonnes :
+`code_acces` était lisible par n'importe qui avec la clé publique (envoyée à
+chaque navigateur), ce qui annulait la protection ci-dessus. Depuis
+`migration_codes_acces_prives.sql`, les rôles `anon` et `authenticated` ne
+lisent que `id, nom, is_active, is_test, created_at`. Conséquences :
+- toute lecture de `events` depuis le navigateur (`supabaseBrowser`) doit
+  **nommer ses colonnes** : un `select("*")` échoue ;
+- un écran qui a besoin des codes passe par une route serveur protégée par le
+  mot de passe admin (`GET /api/events` pour Admin → Événements) ;
+- toute nouvelle colonne sensible d'une table à lecture publique doit être
+  exclue de la même façon. **Une policy RLS ouvre des lignes, pas des
+  colonnes** : vérifier ce que lit la clé publique, colonne par colonne.
+Testé dans `tests/sql/droits-navigateur.test.ts`, avec les droits par défaut de
+Supabase reproduits (`imiterSupabase` dans `tests/helpers/db.ts`) — sans eux, un
+test de droits passerait même sans aucune restriction.
+
 **Les demandes de facture contiennent des données personnelles.** Table
 `demandes_facture`, sans policy de lecture publique (service_role
 uniquement). Le champ `anonymise_at` marque l'effacement des coordonnées
