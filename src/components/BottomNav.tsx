@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { href: "/nouveau", label: "Nouveau", icon: "🧾" },
   { href: "/ventes", label: "Ventes du jour", icon: "📋" },
+  { href: "/stock", label: "Stock", icon: "📦" },
   { href: "/aide", label: "Aide", icon: "❓" },
 ];
 

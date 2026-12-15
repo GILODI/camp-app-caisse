@@ -4,13 +4,7 @@ import { useMemo, useState } from "react";
 import type { CatalogueItem } from "@/lib/types";
 import type { StockLine } from "@/lib/hooks";
 import { STOCK_LOW_THRESHOLD } from "@/lib/stock";
-
-function normalize(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(new RegExp("[\\u0300-\\u036f]", "g"), "")
-    .toLowerCase();
-}
+import { normalize } from "@/lib/recherche";
 
 export function ProductAutocomplete({
   items,

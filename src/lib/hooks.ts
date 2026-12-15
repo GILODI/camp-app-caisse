@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { supabaseBrowser } from "./supabase/client";
 import { todayParisISO } from "./date";
 import { computeStockLines, type StockLine } from "./stock";
@@ -144,10 +144,14 @@ export function useTodaySales(eventId: string | undefined) {
 // Stock restant par produit suivi (stock_initial renseigné) :
 // restant = stock_initial - quantités vendues (tickets validés) - mouvements
 // (vol/dotation/casse). Se rafraîchit en direct via Realtime sur les tickets
-// et les mouvements. Le calcul est partagé avec l'export (voir lib/stock.ts).
+// et les mouvements, ainsi qu'au retour sur l'application ou du réseau (un
+// téléphone en veille ne reçoit pas les évènements Realtime). Le calcul est partagé avec l'export (voir lib/stock.ts).
 export function useStock(eventId: string | undefined) {
   const [stock, setStock] = useState<Map<string, StockLine>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const derniereDemande = useRef(0);
 
   const load = useCallback(async () => {
     if (!eventId) {
@@ -156,7 +160,8 @@ export function useStock(eventId: string | undefined) {
       return;
     }
 
-    const [{ data: catalogue }, { data: tickets }, { data: mouvements }] = await Promise.all([
+    const demande = ++derniereDemande.current;
+    const [cat, tic, mvt] = await Promise.all([
       supabaseBrowser
         .from("catalogue_items")
         .select("reference, designation, stock_initial")
@@ -169,14 +174,26 @@ export function useStock(eventId: string | undefined) {
       supabaseBrowser.from("mouvements_stock").select("reference, quantite").eq("event_id", eventId),
     ]);
 
+    // Réponse arrivée après une demande plus récente : elle est périmée.
+    if (demande !== derniereDemande.current) return;
+    // Lecture incomplète : garder le dernier stock connu plutôt que d'afficher un
+    // calcul faux (sans les ventes, tout paraîtrait disponible).
+    if (cat.error || tic.error || mvt.error) {
+      setError(true);
+      setLoading(false);
+      return;
+    }
+
     const ventes: { reference: string; quantite: number }[] = [];
-    for (const t of tickets ?? []) {
+    for (const t of tic.data) {
       const items = (t as { ticket_items?: { reference: string; quantite: number }[] }).ticket_items ?? [];
       ventes.push(...items);
     }
 
-    const lines = computeStockLines(catalogue ?? [], ventes, mouvements ?? []);
+    const lines = computeStockLines(cat.data, ventes, mvt.data);
     setStock(new Map(lines.map((l) => [l.reference, l])));
+    setError(false);
+    setUpdatedAt(new Date());
     setLoading(false);
   }, [eventId]);
 
@@ -185,14 +202,27 @@ export function useStock(eventId: string | undefined) {
     if (!eventId) return;
     const channel = supabaseBrowser
       .channel(`stock-${eventId}-${crypto.randomUUID()}`)
+      // tickets : une annulation ne modifie que le statut du ticket, pas ses lignes.
+      // Ne jamais écouter ici une table absente de la publication supabase_realtime
+      // (ex. catalogue_items) : Supabase refuse alors l'abonnement ENTIER, sans
+      // erreur visible. Contrôlé par tests/sql/garde-fous.test.ts.
+      .on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter: `event_id=eq.${eventId}` }, () =>
+        load()
+      )
       .on("postgres_changes", { event: "*", schema: "public", table: "ticket_items" }, () => load())
       .on("postgres_changes", { event: "*", schema: "public", table: "mouvements_stock" }, () => load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "catalogue_items" }, () => load())
       .subscribe();
+    const auRetour = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", auRetour);
+    window.addEventListener("online", auRetour);
     return () => {
+      document.removeEventListener("visibilitychange", auRetour);
+      window.removeEventListener("online", auRetour);
       supabaseBrowser.removeChannel(channel);
     };
   }, [eventId, load]);
 
-  return { stock, loading, reload: load };
+  return { stock, loading, error, updatedAt, reload: load };
 }

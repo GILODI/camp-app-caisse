@@ -1,7 +1,11 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 # camp-app-caisse — consignes de travail
@@ -180,6 +184,13 @@ puis revérifier la protection de `/admin/*` comme ci-dessus.
 
 ## Pièges déjà rencontrés
 
+**Temps réel : n'écouter que des tables publiées.** Dans un même canal Supabase, une
+seule table absente de la publication `supabase_realtime` fait refuser l'abonnement
+entier, alors que `subscribe()` répond quand même `SUBSCRIBED`. Le stock n'était
+donc jamais mis à jour en direct (`catalogue_items` n'est pas publiée). Contrôlé par
+`tests/sql/garde-fous.test.ts`. L'onglet vendeur `/stock` et les alertes de
+`/nouveau` utilisent `useStock`, qui garde le dernier stock connu si une lecture échoue.
+
 **Les extensions Supabase vivent dans le schéma `extensions`, pas `public`.** Une
 fonction au `search_path` figé sur `public` ne voit donc pas `digest()` et autres
 fonctions de pgcrypto. Le durcissement des fonctions a ainsi rendu toute clôture
@@ -323,3 +334,11 @@ La garde d'événement dans `cancel_ticket` n'est testable qu'avec un ticket
 garde de jour refuse à sa place et la garde d'événement n'est jamais sollicitée.
 Constat du 21/10/2026 : aucune clôture n'existait encore en production, le défaut
 n'a donc touché aucune donnée réelle.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

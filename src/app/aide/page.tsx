@@ -47,6 +47,11 @@ export default function AidePage() {
           </li>
           <li>Le total se met à jour automatiquement à chaque ligne.</li>
         </ol>
+        <p className="mt-2">
+          <strong>Un client demande s&apos;il en reste ?</strong> Onglet <strong>« Stock »</strong> : chercher ou
+          scanner le produit. Le chiffre se met à jour après chaque vente. Une vente faite sans réseau n&apos;est
+          déduite qu&apos;une fois transmise : pour le dernier exemplaire, vérifier sur le stand.
+        </p>
       </Section>
 
       <Section title="3. Encaisser">

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { compter, createDb, newEvent, sqlFile, vendre } from "../helpers/db";
@@ -39,6 +41,20 @@ describe("garde-fous sur la base de données", () => {
     const r = await db.query<{ nom: string; config: string[] | null }>(FONCTIONS_APPLI);
     const sans = r.rows.filter((f) => !(f.config ?? []).some((c) => c.startsWith("search_path=")));
     expect(sans.map((f) => f.nom)).toEqual([]);
+  });
+
+  // Supabase refuse l'abonnement ENTIER si une seule table écoutée n'est pas
+  // publiée, sans erreur visible : le stock n'a ainsi jamais été mis à jour en
+  // direct jusqu'au 15/12/2026, à cause de catalogue_items.
+  it("toutes les tables écoutées en direct par l'application sont publiées", async () => {
+    const hooks = readFileSync(resolve(process.cwd(), "src/lib/hooks.ts"), "utf8");
+    const ecoutees = new Set([...hooks.matchAll(/schema: "public", table: "(\w+)"/g)].map((m) => m[1]));
+    const r = await db.query<{ t: string }>(
+      "select tablename as t from pg_publication_tables where pubname = 'supabase_realtime'"
+    );
+    const publiees = r.rows.map((x) => x.t);
+    expect(ecoutees.size).toBeGreaterThan(3);
+    expect([...ecoutees].filter((t) => !publiees.includes(t))).toEqual([]);
   });
 
   it("les fonctions appelées par l'application existent toutes", async () => {
