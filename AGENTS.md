@@ -161,6 +161,9 @@ répondent 401 sans authentification.
 
 `npm audit --omit=dev` : le 21/10/2026, `next` 16.2.10 → 16.4.2 a fait passer les
 vulnérabilités de production de 7 (dont 1 critique) à 4 (aucune critique).
+Le 15/12/2026, 16.4.2 → 16.5.1 a corrigé 7 avis modérés sur `next` ; avec 16.4.2,
+`next build` s'arrêtait une fois sur deux sur « SecurityFatalError ». Une compilation
+peut donc échouer sans que le code soit en cause : lire la fin du journal.
 Reste, analysé et volontairement laissé :
 - `exceljs` / `uuid` : le correctif proposé par npm est un **retour à exceljs
   3.4.0** (une régression). `exceljs` n'appelle `uuid` que par `v4()` sans tampon,
