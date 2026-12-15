@@ -3,7 +3,10 @@
 -- À exécuter une seule fois dans Supabase > SQL Editor sur le projet dédié.
 -- ============================================================================
 
-create extension if not exists "pgcrypto"; -- for gen_random_uuid()
+create extension if not exists "pgcrypto";
+-- Supabase range pgcrypto dans le schéma « extensions ». Les fonctions ci-dessous ont
+-- un search_path limité à public : elles ne voient PAS digest() & co. Utiliser les
+-- fonctions intégrées à Postgres (sha256, gen_random_uuid).
 
 -- ----------------------------------------------------------------------------
 -- events : un événement (championnat, coupe du monde, festival...).
@@ -840,7 +843,7 @@ begin
   end if;
 
   select encode(
-      digest(string_agg(numero || ':' || total_ttc || ':' || statut, ',' order by numero), 'sha256'),
+      sha256(convert_to(string_agg(numero || ':' || total_ttc || ':' || statut, ',' order by numero), 'UTF8')),
       'hex'
     )
     into v_hash
@@ -894,7 +897,7 @@ begin
   end if;
 
   select encode(
-      digest(string_agg(numero || ':' || total_ttc || ':' || statut, ',' order by vente_date, numero), 'sha256'),
+      sha256(convert_to(string_agg(numero || ':' || total_ttc || ':' || statut, ',' order by vente_date, numero), 'UTF8')),
       'hex'
     )
     into v_hash

@@ -1,5 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LIGNES, compter, createDb, decale, newEvent, reperes, ticketEnBase, vendre } from "../helpers/db";
 
@@ -35,6 +35,15 @@ describe("clôtures : journées figées", () => {
     expect(c.nb_tickets).toBe(2); // les tickets annulés comptent dans l'empreinte (historique complet)
     expect(Number(c.total_ttc)).toBe(200); // mais pas dans le total des ventes
     expect(c.hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("l'empreinte est bien le SHA-256 de « numéro:total:statut » de chaque ticket", async () => {
+    const ev = await newEvent(db);
+    const { aujourdhui } = await reperes(db);
+    await vendre(db, ev);
+    await vendre(db, ev);
+    const c = (await cloturerJour(ev, aujourdhui)).rows[0];
+    expect(c.hash).toBe(createHash("sha256").update("1:200.00:VALIDE,2:200.00:VALIDE").digest("hex"));
   });
 
   it("l'empreinte est reproductible : mêmes tickets, même empreinte", async () => {

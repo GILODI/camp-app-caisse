@@ -180,6 +180,13 @@ puis revérifier la protection de `/admin/*` comme ci-dessus.
 
 ## Pièges déjà rencontrés
 
+**Les extensions Supabase vivent dans le schéma `extensions`, pas `public`.** Une
+fonction au `search_path` figé sur `public` ne voit donc pas `digest()` et autres
+fonctions de pgcrypto. Le durcissement des fonctions a ainsi rendu toute clôture
+impossible en production jusqu'au 15/12/2026, sans qu'aucun test ne le voie : la base
+de test rangeait pgcrypto dans `public`. `imiterSupabase` reproduit maintenant le
+vrai rangement. Corrigé par `migration_cloture_empreinte.sql` (`sha256()` intégrée).
+
 **L'ambiguïté de fonction SQL a cassé la production trois fois.**
 `create or replace function` ne remplace une fonction que si sa signature
 de paramètres est identique. Ajouter ou renommer un paramètre crée une

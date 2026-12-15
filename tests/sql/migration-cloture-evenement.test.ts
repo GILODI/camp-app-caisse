@@ -29,6 +29,9 @@ describe.skipIf(schemaProduction === null)("migration_cloture_evenement.sql, app
     db = new PGlite({ extensions: { pgcrypto } });
     await imiterSupabase(db);
     await db.exec(schemaProduction as string);
+    // Le schéma de master peut encore contenir la panne de digest() : sans ce
+    // correctif, close_event échouerait avant ce que ce test vérifie.
+    await db.exec(sqlFile("migration_cloture_empreinte.sql"));
   });
   afterAll(async () => {
     await db.close();
