@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "import:bc": "node scripts/import-bon-commande.cjs"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.3.0",

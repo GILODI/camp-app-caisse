@@ -118,6 +118,29 @@ Une fois la migration exécutée et fusionnée, `master` porte déjà le correct
 le test « avant migration » s'affiche alors comme ignoré. Supprimer ce fichier à
 ce moment-là — `tests/sql/cloture.test.ts` protège le comportement durablement.
 
+## Préparer le catalogue d'un événement depuis un bon de commande du CRM
+
+```
+npm run import:bc -- "<bon de commande.csv>" "<tarif de saison.xlsx>" [sortie.xlsx]
+```
+
+`scripts/import-bon-commande.cjs` produit un Excel dont l'onglet « Catalogue »
+s'importe tel quel dans Admin → Catalogue (colonnes reconnues automatiquement),
+plus un onglet « Contrôle » à lire avant d'importer. Le tarif n'est à fournir
+qu'une fois par saison ; la remise est lue dans le bon de commande.
+
+Règles décidées avec Alex (14/12/2026), à ne pas changer sans lui :
+- **Pas d'arrondi commercial.** Les ventes sont ressaisies dans l'ERP article par
+  article : le prix de vente est calculé exactement comme l'ERP (brut HT − remise,
+  arrondi au centime EN HT, puis TVA). Un ticket de plusieurs articles peut
+  différer d'un centime de l'ERP, qui calcule la TVA sur le total : inévitable.
+- **Le PVC vient du tarif, par code-barre**, jamais de brut HT × 1,2 : 32 lignes du
+  tarif FW26 sur 1 418 ne suivent pas cette règle.
+- La colonne doit s'intituler exactement « PVC » pour être reconnue à l'import.
+- **Dépôt public : ne jamais commiter de bon de commande ni de tarif réels**
+  (l'export CRM porte notamment l'IBAN de la société). Les tests de
+  `tests/scripts/` utilisent des données fictives.
+
 ## Dépendances et sécurité des paquets
 
 `next` et `eslint-config-next` sont **épinglés à une version exacte** (sans `^`)
