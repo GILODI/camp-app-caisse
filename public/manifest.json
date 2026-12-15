@@ -1,6 +1,6 @@
 {
-  "name": "CampSell",
-  "short_name": "CampSell",
+  "name": "Ventes C.A.M.P.",
+  "short_name": "Ventes CAMP",
   "description": "Saisie des ventes sur stand événementiel C.A.M.P. France",
   "start_url": "/nouveau",
   "scope": "/",

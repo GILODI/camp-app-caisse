@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CampSell — C.A.M.P. France",
+  title: "Ventes C.A.M.P.",
   description: "Saisie des ventes sur stand événementiel C.A.M.P. France",
   manifest: "/manifest.json",
   icons: {
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "CampSell",
+    title: "Ventes CAMP",
   },
 };
 
