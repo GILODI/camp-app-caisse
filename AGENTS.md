@@ -121,18 +121,21 @@ ce moment-là — `tests/sql/cloture.test.ts` protège le comportement durableme
 ## Préparer le catalogue d'un événement depuis un bon de commande du CRM
 
 ```
-npm run import:bc -- "<bon de commande.csv>" "<tarif de saison.xlsx>" [sortie.xlsx]
+npm run import:bc -- "<bon de commande.csv>" "<tarif de saison.xlsx>" [sortie.xlsx] [--exact]
 ```
 
 `scripts/import-bon-commande.cjs` produit un Excel dont l'onglet « Catalogue »
 s'importe tel quel dans Admin → Catalogue (colonnes reconnues automatiquement),
-plus un onglet « Contrôle » à lire avant d'importer. Le tarif n'est à fournir
+un onglet « Saisie ERP » (HT avant remise à saisir dans l'ERP, par formules) et un
+onglet « Contrôle » à lire avant d'importer. Le tarif n'est à fournir
 qu'une fois par saison ; la remise est lue dans le bon de commande.
 
-Règles décidées avec Alex (14/12/2026), à ne pas changer sans lui :
-- **Pas d'arrondi commercial.** Les ventes sont ressaisies dans l'ERP article par
-  article : le prix de vente est calculé exactement comme l'ERP (brut HT − remise,
-  arrondi au centime EN HT, puis TVA). Un ticket de plusieurs articles peut
+Règles décidées avec Alex (15/12/2026), à ne pas changer sans lui :
+- **Prix de vente arrondi à l'euro inférieur, jamais au-dessus** : sinon le client
+  paierait plus que la remise annoncée. Alex ressaisit les ventes dans l'ERP avec le
+  HT avant remise de l'onglet « Saisie ERP », remise inchangée (essai fait dans
+  l'ERP : le prix retombe juste). L'ERP calcule brut HT − remise, arrondi au centime
+  EN HT, puis TVA. `--exact` garde le prix non arrondi. Un ticket de plusieurs articles peut
   différer d'un centime de l'ERP, qui calcule la TVA sur le total : inévitable.
 - **Le PVC vient du tarif, par code-barre**, jamais de brut HT × 1,2 : 32 lignes du
   tarif FW26 sur 1 418 ne suivent pas cette règle.

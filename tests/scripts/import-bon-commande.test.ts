@@ -1,9 +1,14 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
+import { buildCatalogueItems, guessMapping, parseSpreadsheet, type ColumnMapping } from "@/lib/catalogueParser";
 
 // Données FICTIVES : le dépôt est public, aucun bon de commande ni tarif réel ici.
 const require = createRequire(import.meta.url);
-const { lireBonCommande, calculer, totaux } = require("../../scripts/import-bon-commande.cjs");
+const { lireBonCommande, calculer, totaux, htASaisir, ecrireExcel } = require("../../scripts/import-bon-commande.cjs");
 
 // Même mise en page que l'export du CRM : en-tête société, lignes vides, pied de page.
 const BON = [
@@ -92,5 +97,51 @@ describe("import d'un bon de commande du CRM", () => {
     expect(t.erp).toBe(213.92);
     expect(t.app).toBe(55.8 + 77.51 + 2 * 40.31);
     expect(Math.abs(t.ecart)).toBeLessThanOrEqual(0.02);
+  });
+});
+
+describe("prix à l'euro inférieur", () => {
+  type R = { prixTTC: number; prixExact: number; brutASaisir: number; ttcERP: number; remiseTicket: number; alertes: string[] };
+  const arrondis = (bon = BON): R[] => calculer(lireBonCommande(bon).produits, TARIF, { euroInferieur: true });
+
+  it("arrondit toujours vers le bas, et donne le HT à saisir qui retrouve ce prix", () => {
+    const res = arrondis();
+    expect(res.map((x) => x.prixTTC)).toEqual([55, 77, 40]);
+    expect(res.map((x) => x.brutASaisir)).toEqual([73.92, 103.5, 53.76]);
+    expect(res.map((x) => x.ttcERP)).toEqual([55, 77, 40]);
+    expect(res.flatMap((x) => x.alertes)).toEqual([]); // le montant du bon reste comparé au prix d'origine
+  });
+
+  it("le HT à saisir est juste pour tous les prix en euros, quelle que soit la remise", () => {
+    for (const remise of [0, 10, 25, 30, 33.33, 38, 40, 50, 60])
+      for (let prix = 1; prix <= 1000; prix++) expect(htASaisir(prix, remise).ttc).toBe(prix);
+  });
+
+  it("un article à moins d'un euro ne devient pas gratuit", () => {
+    const x = arrondis(BON.replace("75,00 €", "1,00 €").replace("46,50 €", "0,62 €"))[0];
+    expect(x.prixTTC).toBe(0.74);
+    expect(x.alertes.join()).toMatch(/inférieur à 1 €/);
+  });
+
+  it("signale un arrondi qui baisse le prix de plus de 5 %", () => {
+    const x = arrondis(BON.replace("75,00 €", "2,50 €").replace("46,50 €", "1,55 €"))[0];
+    expect([x.prixExact, x.prixTTC]).toEqual([1.86, 1]);
+    expect(x.alertes.join()).toMatch(/plus de 5 %/);
+  });
+
+  it("l'Excel produit s'importe dans l'application avec les prix arrondis", async () => {
+    const dossier = mkdtempSync(join(tmpdir(), "bc-"));
+    try {
+      const f = join(dossier, "import.xlsx");
+      await ecrireExcel(ExcelJS, arrondis(), f);
+      const { headers, rows } = await parseSpreadsheet(readFileSync(f), "import.xlsx");
+      const { items, errors } = buildCatalogueItems(rows, guessMapping(headers) as ColumnMapping);
+      expect(errors).toEqual([]);
+      expect(items.map((i) => [i.prix_ttc, i.pvp_ttc, i.stock_initial, i.code_barre])).toEqual([
+        [55, 90, 1, "1111111111111"], [77, 125, 1, "2222222222222"], [40, 65, 2, "3333333333333"],
+      ]);
+    } finally {
+      rmSync(dossier, { recursive: true, force: true });
+    }
   });
 });
